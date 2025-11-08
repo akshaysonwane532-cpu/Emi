@@ -1,0 +1,297 @@
+<!DOCTYPE html><html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loan / EMI Tracker</title>
+  <style>
+    :root{--bg:#0f172a;--card:#111827;--muted:#94a3b8;--text:#e5e7eb;--accent:#22c55e;--danger:#ef4444;--warn:#f59e0b}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Noto Sans",sans-serif;background:linear-gradient(180deg,#0b1220,#0f172a 25%,#0b1220);color:var(--text)}
+    .container{max-width:900px;margin:32px auto;padding:16px}
+    .card{background:rgba(17,24,39,.8);backdrop-filter: blur(8px);border:1px solid rgba(148,163,184,.15);border-radius:16px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    h1{font-size:24px;margin:0 0 16px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+    label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+    input,textarea,select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.25);background:#0b1220;color:var(--text)}
+    textarea{resize:vertical;min-height:38px}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .btn{cursor:pointer;border:1px solid rgba(148,163,184,.25);padding:10px 14px;border-radius:12px;background:#0b1220;color:var(--text);font-weight:600}
+    .btn:hover{background:#101828}
+    .btn.primary{background:var(--accent);border-color:transparent;color:#052e16}
+    .btn.warn{background:var(--warn);border-color:transparent;color:#291800}
+    .btn.danger{background:var(--danger);border-color:transparent;color:#300}
+    .pill{display:inline-flex;align-items:center;gap:8px;background:#0b1220;border:1px solid rgba(148,163,184,.25);padding:10px 12px;border-radius:999px}
+    .stat{display:flex;flex-direction:column;gap:4px;background:#0b1220;border:1px solid rgba(148,163,184,.2);border-radius:16px;padding:14px}
+    .stat .label{color:var(--muted);font-size:12px}
+    .stat .value{font-size:20px;font-weight:700}
+    table{width:100%;border-collapse:collapse;overflow:hidden;border-radius:12px;border:1px solid rgba(148,163,184,.2)}
+    th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(148,163,184,.14)}
+    th{font-size:12px;color:var(--muted);background:#0b1220;position:sticky;top:0}
+    tr:hover td{background:rgba(255,255,255,.02)}
+    .right{text-align:right}
+    .muted{color:var(--muted)}
+    .spacer{height:10px}
+    .footer{font-size:12px;color:var(--muted);text-align:center;margin-top:16px}
+    .tag{font-size:12px;color:#052e16;background:var(--accent);padding:2px 8px;border-radius:999px;font-weight:700}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <h1>Loan / EMI Tracker <span id="customerTag" class="tag" style="display:none"></span></h1>
+        <div class="row">
+          <button class="btn" id="exportJsonBtn">Export JSON</button>
+          <button class="btn" id="exportCsvBtn">Export CSV</button>
+          <label class="btn warn" for="importFile">Import</label>
+          <input type="file" id="importFile" accept=".json" style="display:none" />
+          <button class="btn danger" id="resetBtn" title="Everything will be cleared">Reset All</button>
+        </div>
+      </div><div class="grid" style="margin-top:10px">
+    <div>
+      <label>Customer Name</label>
+      <input id="customerName" placeholder="e.g., Ramesh Kumar" />
+    </div>
+    <div>
+      <label>Total Loan Amount (₹)</label>
+      <input id="totalLoan" type="number" min="0" step="0.01" placeholder="e.g., 250000" />
+    </div>
+    <div>
+      <label>Default EMI Amount (₹) — optional</label>
+      <input id="defaultEmi" type="number" min="0" step="0.01" placeholder="e.g., 6500" />
+    </div>
+    <div style="display:flex;align-items:flex-end">
+      <button class="btn primary" id="saveProfileBtn">Save / Update</button>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="grid">
+    <div class="stat">
+      <div class="label">Total Loan</div>
+      <div class="value" id="statTotal">₹0</div>
+    </div>
+    <div class="stat">
+      <div class="label">Total Paid</div>
+      <div class="value" id="statPaid">₹0</div>
+    </div>
+    <div class="stat">
+      <div class="label">Remaining</div>
+      <div class="value" id="statRemaining">₹0</div>
+    </div>
+    <div class="stat">
+      <div class="label"># of EMIs</div>
+      <div class="value" id="statCount">0</div>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="card" style="background:transparent;border:1px dashed rgba(148,163,184,.25)">
+    <div class="row">
+      <div style="flex:1">
+        <label>EMI Amount (₹)</label>
+        <input id="emiAmount" type="number" min="0" step="0.01" placeholder="e.g., 6500" />
+      </div>
+      <div>
+        <label>Date</label>
+        <input id="emiDate" type="date" />
+      </div>
+      <div style="flex:1">
+        <label>Note</label>
+        <input id="emiNote" placeholder="e.g., Cash / UPI / Bank" />
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:10px">
+        <button class="btn" id="useDefaultBtn" title="Fill default EMI">Use Default</button>
+        <button class="btn primary" id="addEmiBtn">Add Payment</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div style="max-height:380px;overflow:auto">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:120px">Date</th>
+          <th class="right">Amount (₹)</th>
+          <th>Note</th>
+          <th style="width:140px" class="right">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="paymentsBody"></tbody>
+    </table>
+  </div>
+
+  <div class="footer">Data auto-save: <span class="muted">localStorage (browser)</span>. Use Export to back up or move to another device.</div>
+</div>
+
+  </div>  <script>
+    const INR = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+    const KEY = 'loanTrackerSingle_v1';
+
+    const state = {
+      customerName: '',
+      totalLoan: 0,
+      defaultEmi: 0,
+      payments: [] // {id, amount, date, note}
+    };
+
+    function uid(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
+
+    function load(){
+      try{
+        const raw = localStorage.getItem(KEY);
+        if(raw){
+          const data = JSON.parse(raw);
+          Object.assign(state, data);
+        }
+      }catch(e){console.error(e)}
+      render();
+    }
+
+    function save(){
+      localStorage.setItem(KEY, JSON.stringify(state));
+      renderStats();
+      renderPayments();
+      renderHeader();
+    }
+
+    function render(){
+      document.getElementById('customerName').value = state.customerName || '';
+      document.getElementById('totalLoan').value = state.totalLoan || '';
+      document.getElementById('defaultEmi').value = state.defaultEmi || '';
+      document.getElementById('emiDate').valueAsDate = new Date();
+      renderStats();
+      renderPayments();
+      renderHeader();
+    }
+
+    function sumPaid(){
+      return state.payments.reduce((a,p)=>a + (Number(p.amount)||0), 0);
+    }
+
+    function renderHeader(){
+      const tag = document.getElementById('customerTag');
+      if(state.customerName){ tag.style.display='inline-flex'; tag.textContent = state.customerName; }
+      else { tag.style.display='none'; }
+    }
+
+    function renderStats(){
+      const paid = sumPaid();
+      const remaining = Math.max(0, (Number(state.totalLoan)||0) - paid);
+      document.getElementById('statTotal').textContent = INR.format(Number(state.totalLoan)||0);
+      document.getElementById('statPaid').textContent = INR.format(paid);
+      document.getElementById('statRemaining').textContent = INR.format(remaining);
+      document.getElementById('statCount').textContent = state.payments.length;
+    }
+
+    function renderPayments(){
+      const body = document.getElementById('paymentsBody');
+      body.innerHTML = '';
+      const rows = state.payments
+        .slice()
+        .sort((a,b)=> (a.date||'').localeCompare(b.date))
+        .map(p=>{
+          const tr = document.createElement('tr');
+          const tdDate = document.createElement('td');
+          const tdAmt = document.createElement('td');
+          const tdNote = document.createElement('td');
+          const tdAct = document.createElement('td');
+          tdDate.textContent = p.date || '';
+          tdAmt.textContent = INR.format(Number(p.amount)||0); tdAmt.className='right';
+          tdNote.textContent = p.note || '';
+          tdAct.className = 'right';
+
+          const del = document.createElement('button');
+          del.className = 'btn danger'; del.textContent = 'Delete';
+          del.onclick = ()=>{ if(confirm('Delete this payment?')){ state.payments = state.payments.filter(x=>x.id!==p.id); save(); } };
+
+          const edit = document.createElement('button');
+          edit.className = 'btn'; edit.textContent = 'Edit';
+          edit.style.marginRight = '8px';
+          edit.onclick = ()=>{
+            const amt = prompt('Update amount (₹):', p.amount);
+            if(amt===null) return;
+            const dt = prompt('Update date (YYYY-MM-DD):', p.date);
+            if(dt===null) return;
+            const note = prompt('Update note:', p.note||'');
+            if(note===null) return;
+            p.amount = Number(amt)||0; p.date = dt; p.note = note; save();
+          };
+
+          tdAct.append(edit, del);
+          tr.append(tdDate, tdAmt, tdNote, tdAct);
+          return tr;
+        });
+      rows.forEach(r=>body.appendChild(r));
+    }
+
+    // Event handlers
+    document.getElementById('saveProfileBtn').onclick = ()=>{
+      const name = document.getElementById('customerName').value.trim();
+      const total = Number(document.getElementById('totalLoan').value||0);
+      const def = Number(document.getElementById('defaultEmi').value||0);
+      state.customerName = name; state.totalLoan = total; state.defaultEmi = def; save();
+      alert('Saved!');
+    };
+
+    document.getElementById('useDefaultBtn').onclick = ()=>{
+      if(state.defaultEmi>0){ document.getElementById('emiAmount').value = state.defaultEmi; }
+      else { alert('Please set a Default EMI Amount first.'); }
+    }
+
+    document.getElementById('addEmiBtn').onclick = ()=>{
+      const amt = Number(document.getElementById('emiAmount').value||0);
+      const date = document.getElementById('emiDate').value || new Date().toISOString().slice(0,10);
+      const note = document.getElementById('emiNote').value.trim();
+      if(!(amt>0)) return alert('Enter a valid EMI amount.');
+      state.payments.push({id:uid(), amount:amt, date, note});
+      document.getElementById('emiAmount').value=''; document.getElementById('emiNote').value='';
+      save();
+    };
+
+    document.getElementById('resetBtn').onclick = ()=>{
+      if(confirm('Reset everything? This will clear profile & all payments.')){
+        state.customerName=''; state.totalLoan=0; state.defaultEmi=0; state.payments=[]; save(); render();
+      }
+    };
+
+    // Export / Import
+    function download(filename, content){
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], {type:'application/json'}));
+      a.download = filename; a.click(); URL.revokeObjectURL(a.href);
+    }
+
+    document.getElementById('exportJsonBtn').onclick = ()=>{
+      download(`loan-tracker-${(state.customerName||'customer').replace(/\s+/g,'_')}.json`, JSON.stringify(state, null, 2));
+    };
+
+    document.getElementById('exportCsvBtn').onclick = ()=>{
+      const lines = [
+        'Date,Amount (INR),Note',
+        ...state.payments.map(p=>`${p.date},${p.amount},"${(p.note||'').replace(/"/g,'""')}"`)
+      ];
+      const csv = lines.join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+      a.download = 'payments.csv'; a.click(); URL.revokeObjectURL(a.href);
+    };
+
+    document.getElementById('importFile').addEventListener('change', (e)=>{
+      const file = e.target.files[0]; if(!file) return;
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        try{ const data = JSON.parse(reader.result); Object.assign(state, data); save(); alert('Imported!'); }
+        catch(err){ alert('Invalid file.'); }
+      };
+      reader.readAsText(file);
+      e.target.value='';
+    });
+
+    load();
+  </script></body>
+</html>
